@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Реестр РНТД — стенд</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; margin: 24px; color:#222; }
+  h1 { font-size: 20px; }
+  form { display:grid; grid-template-columns: 130px 1fr; gap:8px 12px;
+         max-width: 720px; margin-bottom: 18px; }
+  label { align-self:center; font-size:14px; }
+  input, select { padding:7px; font-size:14px; }
+  button { padding:8px 16px; font-size:14px; cursor:pointer; }
+  #msg { font-size:14px; margin:10px 0; color:#1f4e79; min-height: 20px; }
+  table { border-collapse: collapse; width:100%; font-size:13px; }
+  th, td { border:1px solid #ccc; padding:5px 7px; text-align:left; }
+  th { background:#dce6f1; }
+  .hint { font-size:12px; color:#666; }
+</style>
+</head>
+<body>
+<h1>Реестр результатов научно-технической деятельности</h1>
+<p class="hint">Учебный стенд для измерения времени отклика. Не для опытной эксплуатации.</p>
+
+<form id="f">
+  <label>Наименование</label><input id="title" required minlength="5" maxlength="500"
+      value="Метод обработки сигналов для промышленности">
+  <label>Вид объекта</label>
+  <select id="type">
+    <option value="invention">Изобретение</option>
+    <option value="utility_model">Полезная модель</option>
+    <option value="software" selected>Программа для ЭВМ</option>
+    <option value="database">База данных</option>
+    <option value="know_how">Ноу-хау</option>
+  </select>
+  <label>Подразделение</label><input id="department" value="Кафедра ИТ">
+  <label></label><button type="submit">Сохранить карточку</button>
+</form>
+<div id="msg"></div>
+
+<table>
+  <thead><tr><th>Рег. номер</th><th>Вид</th><th>Наименование</th>
+             <th>Статус</th><th>Дата рег.</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script>
+const TYPE = {invention:"Изобретение", utility_model:"Полезная модель",
+              software:"Программа для ЭВМ", database:"База данных",
+              know_how:"Ноу-хау"};
+const STATUS = {draft:"Черновик", review:"На согласовании",
+                registered:"Зарегистрирован", rejected:"Отклонён",
+                archived:"В архиве"};
+
+async function load() {
+  const r = await fetch("/objects?limit=20");
+  const d = await r.json();
+  document.getElementById("rows").innerHTML = d.items.map(o => `
+    <tr><td>${o.reg_number}</td><td>${TYPE[o.object_type]||o.object_type}</td>
+    <td>${o.title}</td><td>${STATUS[o.status]||o.status}</td>
+    <td>${o.registered_at ? o.registered_at.slice(0,10) : "—"}</td></tr>`).join("");
+}
+
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = {
+    title: document.getElementById("title").value,
+    object_type: document.getElementById("type").value,
+    department: document.getElementById("department").value
+  };
+  const t0 = performance.now();
+  const r = await fetch("/objects", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body)
+  });
+  const ms = (performance.now() - t0).toFixed(1);
+  const d = await r.json();
+  document.getElementById("msg").textContent =
+    r.ok ? `Сохранено: ${d.reg_number} — ${ms} мс` : `Ошибка: ${JSON.stringify(d)}`;
+  load();
+});
+load();
+</script>
+</body>
+</html>
